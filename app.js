@@ -8,13 +8,19 @@ const transactions = require('./routes/transactions');
 
 // Builds the Express app without connecting to MongoDB or opening a port,
 // so the same app can be started by server.js or exercised by the tests.
-function createApp({ env = process.env.NODE_ENV } = {}) {
+function createApp({
+    env = process.env.NODE_ENV,
+    trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 2),
+} = {}) {
     const app = express();
 
-    // Render (and most hosts) put the app behind one proxy; trust it so the
-    // rate limiter sees the client's address rather than the proxy's.
+    // On Render a request passes through two proxies (Cloudflare, then Render's
+    // load balancer), each adding an X-Forwarded-For entry. Trusting exactly that
+    // many hops lets the rate limiter see the visitor's address; trusting fewer
+    // would key on a proxy, and trusting more would let clients spoof it.
+    // Set TRUST_PROXY_HOPS if the app runs behind a different number of proxies.
     if (env === 'production') {
-        app.set('trust proxy', 1);
+        app.set('trust proxy', trustProxyHops);
     }
 
     app.use(helmet({
@@ -23,6 +29,9 @@ function createApp({ env = process.env.NODE_ENV } = {}) {
                 // The React build loads the Lato font from Google Fonts.
                 'style-src': ["'self'", 'https://fonts.googleapis.com'],
                 'font-src': ["'self'", 'https://fonts.gstatic.com'],
+                // Not needed (the host serves HTTPS and HSTS is on), and it breaks
+                // a local production run over http://localhost in some browsers.
+                'upgrade-insecure-requests': null,
             },
         },
     }));

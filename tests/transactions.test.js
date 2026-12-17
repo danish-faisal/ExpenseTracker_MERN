@@ -182,3 +182,29 @@ describe('cross-cutting behaviour', () => {
         assert.notEqual(last.headers['ratelimit-policy'], undefined);
     });
 });
+
+describe('rate-limit keying behind proxies (production settings)', () => {
+    const post = (target, forwardedFor) =>
+        request(target).post(API).set('X-Forwarded-For', forwardedFor).send({});
+
+    test('counts each visitor separately when two proxies add X-Forwarded-For entries', async () => {
+        const prodApp = createApp({ env: 'production', trustProxyHops: 2 });
+
+        const a1 = await post(prodApp, '198.51.100.1, 104.16.0.1');
+        const a2 = await post(prodApp, '198.51.100.1, 104.16.0.2');
+        const b1 = await post(prodApp, '198.51.100.2, 104.16.0.1');
+
+        assert.match(a1.headers.ratelimit, /remaining=59/);
+        assert.match(a2.headers.ratelimit, /remaining=58/);
+        assert.match(b1.headers.ratelimit, /remaining=59/);
+    });
+
+    test('ignores an extra address a client puts in X-Forwarded-For', async () => {
+        const prodApp = createApp({ env: 'production', trustProxyHops: 2 });
+
+        await post(prodApp, '198.51.100.3, 104.16.0.1');
+        const spoofed = await post(prodApp, '203.0.113.9, 198.51.100.3, 104.16.0.1');
+
+        assert.match(spoofed.headers.ratelimit, /remaining=58/);
+    });
+});
