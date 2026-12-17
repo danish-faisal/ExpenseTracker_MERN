@@ -10,15 +10,17 @@ const transactions = require('./routes/transactions');
 // so the same app can be started by server.js or exercised by the tests.
 function createApp({
     env = process.env.NODE_ENV,
-    trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 2),
+    trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 1),
 } = {}) {
     const app = express();
 
-    // On Render a request passes through two proxies (Cloudflare, then Render's
-    // load balancer), each adding an X-Forwarded-For entry. Trusting exactly that
-    // many hops lets the rate limiter see the visitor's address; trusting fewer
-    // would key on a proxy, and trusting more would let clients spoof it.
-    // Set TRUST_PROXY_HOPS if the app runs behind a different number of proxies.
+    // In production the app sits behind the host's proxies, which add
+    // X-Forwarded-For entries. Trusting N hops makes req.ip the Nth address from
+    // the right. Trusting too many lets clients spoof their address; trusting too
+    // few only makes several visitors share one rate-limit counter. Render does
+    // not document its proxy chain, so the default (1) errs on the safe side:
+    // there, the limits act as one shared cap for all visitors.
+    // Set TRUST_PROXY_HOPS when the exact number of proxies is known.
     if (env === 'production') {
         app.set('trust proxy', trustProxyHops);
     }

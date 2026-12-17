@@ -187,7 +187,7 @@ describe('rate-limit keying behind proxies (production settings)', () => {
     const post = (target, forwardedFor) =>
         request(target).post(API).set('X-Forwarded-For', forwardedFor).send({});
 
-    test('counts each visitor separately when two proxies add X-Forwarded-For entries', async () => {
+    test('with TRUST_PROXY_HOPS=2, counts each visitor separately behind two proxies', async () => {
         const prodApp = createApp({ env: 'production', trustProxyHops: 2 });
 
         const a1 = await post(prodApp, '198.51.100.1, 104.16.0.1');

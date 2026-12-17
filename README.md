@@ -155,7 +155,7 @@ NODE_ENV=production npm start      # serves the app and the API on http://localh
 | `MONGO_URI` | yes | MongoDB connection string. Use a database user that can only read and write the `ExpenseTracker` database. |
 | `NODE_ENV` | no | `development` enables request logging; `production` serves the React build and trusts the host's proxy for client IP addresses. |
 | `PORT` | no | Port to listen on (default 5000; Render sets it automatically). |
-| `TRUST_PROXY_HOPS` | no | In production, how many proxies sit in front of the app (default 2, which matches Render: Cloudflare, then Render's load balancer). The rate limiter uses it to find the visitor's real address. |
+| `TRUST_PROXY_HOPS` | no | In production, how many proxies in front of the app to trust when reading the visitor's address from `X-Forwarded-For` (default 1). Set it only when the host's proxy chain is known; a value that is too high lets clients fake their address. |
 
 Locally, these go in `config/config.env`, which is git-ignored; start from `config/config.env.example`. On Render they are set in the service's **Environment** settings. Variables that are already set in the environment take priority over the file. Never commit a real connection string.
 
@@ -182,7 +182,7 @@ The database is a MongoDB Atlas free-tier cluster. The app connects as a databas
 
 ## Security notes
 - **No authentication.** This is deliberate for a demo: all visitors share one ledger. The API is not suitable for real financial data without adding user accounts and per-user data.
-- **Abuse limits:** each client IP can make 300 API requests and 60 writes (adds and deletes) per 15 minutes. The limiter reads the client address from the proxies' `X-Forwarded-For` header, trusting only the number of hops set by `TRUST_PROXY_HOPS`, so a client cannot dodge it by adding a fake address. Request bodies are limited to 10 kB.
+- **Abuse limits:** 300 API requests and 60 writes (adds and deletes) per 15 minutes per client address, with request bodies limited to 10 kB. Adding a fake `X-Forwarded-For` address does not get around them. On Render, the app cannot reliably tell visitors apart (the host's proxy chain is not documented), so in practice the limits act as one shared cap for all visitors, which is acceptable for a demo.
 - **Input handling:** the server accepts only `text` (string, at most 100 characters) and `amount` (finite number within ±1,000,000,000). Objects such as `{"$gt": ""}` are rejected, and malformed ids return `400` instead of a server error.
 - **Headers:** helmet sets a content security policy (scripts from the same origin only; Google Fonts allowed for the Lato font), HSTS, `X-Content-Type-Options` and related headers, and removes `X-Powered-By`.
 - **Secrets:** configuration comes from environment variables. An early version of this repository committed a database connection string; that database user was deleted in December 2026 and replaced with a least-privilege user whose password has never been in the repository.
