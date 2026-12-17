@@ -9,6 +9,17 @@ const initialState = {
     loading: true
 }
 
+// The API sends either a message or a list of validation messages.
+// A network failure has no response at all.
+function errorMessage(err) {
+    const error = err.response && err.response.data && err.response.data.error;
+
+    if (Array.isArray(error)) {
+        return error.join('. ');
+    }
+    return error || 'Could not reach the server. Please try again.';
+}
+
 // Create Context
 export const GlobalContext = createContext(initialState);
 
@@ -28,7 +39,7 @@ export const GlobalProvider = ({ children }) => {
         } catch (err) {
             dispatch({
                 type: 'TRANSACTION_ERROR',
-                payload: err.response.data.error
+                payload: errorMessage(err)
             });
         }
     }
@@ -44,7 +55,7 @@ export const GlobalProvider = ({ children }) => {
         } catch (err) {
             dispatch({
                 type: 'TRANSACTION_ERROR',
-                payload: err.response.data.error
+                payload: errorMessage(err)
             });
         }
     }
@@ -63,11 +74,13 @@ export const GlobalProvider = ({ children }) => {
                 type: 'ADD_TRANSACTION',
                 payload: res.data.data
             });
+            return true;
         } catch (err) {
             dispatch({
                 type: 'TRANSACTION_ERROR',
-                payload: err.response.data.error
+                payload: errorMessage(err)
             });
+            return false;
         }
     }
 
