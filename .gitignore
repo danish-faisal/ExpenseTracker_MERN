@@ -1,2 +1,8 @@
 # no modules
 node_modules
+
+# local configuration and secrets (copy config/config.env.example to config/config.env)
+config/config.env
+.env
+.env.*
+!*.example
